@@ -1,0 +1,7 @@
+---
+- name: Deploy LAMP stack via role
+  hosts: dev
+  become: true
+
+  roles:
+    - lamp

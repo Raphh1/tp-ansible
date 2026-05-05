@@ -1,0 +1,67 @@
+---
+- name: Deploy LAMP stack
+  hosts: dev
+  become: true
+
+  tasks:
+
+    - name: Créer l'utilisateur ynov
+      user:
+        name: ynov
+        state: present
+
+    - name: Installer Apache, MySQL, PHP
+      apt:
+        name:
+          - apache2
+          - mysql-server
+          - php
+          - php-mysql
+          - php-cli
+          - git
+          - unzip
+          - curl
+        state: present
+        update_cache: yes
+
+    - name: Cloner le projet GitLab dans /var/www/cicd-cours
+      git:
+        repo: https://gitlab.com/LOFTEN1/cicd-cours.git
+        dest: /var/www/cicd-cours
+        force: yes
+
+    - name: Installer Composer
+      shell: |
+        curl -sS https://getcomposer.org/installer | php
+        mv composer.phar /usr/local/bin/composer
+      args:
+        creates: /usr/local/bin/composer
+
+    - name: Installer les dépendances Composer
+      composer:
+        command: install
+        working_dir: /var/www/cicd-cours/src
+      environment:
+        COMPOSER_ALLOW_SUPERUSER: "1"
+
+    - name: Configurer Apache - DocumentRoot sur /var/www/cicd-cours/src
+      copy:
+        dest: /etc/apache2/sites-available/000-default.conf
+        content: |
+          <VirtualHost *:80>
+              DocumentRoot /var/www/cicd-cours/src
+              <Directory /var/www/cicd-cours/src>
+                  AllowOverride All
+                  Require all granted
+              </Directory>
+          </VirtualHost>
+
+    - name: Redémarrer Apache
+      service:
+        name: apache2
+        state: restarted
+
+    - name: Healthcheck - vérifier que l'app répond
+      uri:
+        url: http://localhost
+        status_code: 200
